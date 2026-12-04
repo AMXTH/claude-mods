@@ -1,0 +1,7 @@
+{
+  "name": "amxth-mods",
+  "owner": { "name": "AMXTH" },
+  "plugins": [
+    { "name": "ideas", "source": "./ideas", "description": "Idea Deck's receiving end: open ideas, most pressing first, with Review / Discuss / Build / Archive" }
+  ]
+}

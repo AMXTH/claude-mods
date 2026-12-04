@@ -1,0 +1,22 @@
+{
+  "name": "ideas",
+  "version": "0.1.0",
+  "description": "A pane of the ideas sent from Idea Deck, most pressing first: review, discuss, build or archive each one.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "repo": {
+      "type": "string",
+      "title": "Ideas repo",
+      "description": "owner/name of the repo Idea Deck sends to",
+      "default": "AMXTH/ideas"
+    },
+    "github_token": {
+      "type": "string",
+      "title": "GitHub token",
+      "description": "Only needed where the gh command isn't signed in. Contents read/write on the ideas repo.",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "license": "MIT"
+}
