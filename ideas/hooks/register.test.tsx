@@ -11,10 +11,11 @@ const INDEX = [
 const MD = '---\ntitle: "Hot thing"\nstatus: new\npriority: immediate\nimages: [images/01.jpg]\n---\n\n## Summary\nA hot idea.\n\n## Key features\n- one\n- two\n'
 
 /** A fake `gh api`: serves the files, records every write. */
-function fakeGitHub(on: any) {
+function fakeGitHub(on: any, refused = () => false) {
   const files: Record<string, string> = { 'ideas/index.json': JSON.stringify(INDEX), 'ideas/2026-12-02-hot/idea.md': MD }
   const writes: { path: string; text: string }[] = []
   on('process.run', (_: unknown, e: any) => {
+    if (refused()) return { value: { exitCode: 1, stdout: '', stderr: 'gh: GitHub access to this repository is not enabled for this session. (HTTP 403)' } }
     const argv: string[] = e.argv
     const method = argv[3]
     const path = argv[4].replace(/^repos\/[^/]+\/[^/]+\/contents\//, '')
@@ -112,5 +113,23 @@ test('the priority glyph turns the dial and writes it back', async ($, on) => {
   await ui.press({ key: 'pri:2026-12-01-far' }) // distant → secondary
   const idx = writes.filter((w) => w.path === 'ideas/index.json').at(-1)!
   expect(JSON.parse(idx.text).find((e: any) => e.folder === '2026-12-01-far').priority).toBe('secondary')
+  await ui.unmount()
+})
+
+test('in a session without the ideas repo, the pane asks for it and then lists', async ($, on) => {
+  engine(on)
+  let attached = false
+  const asked: any[] = []
+  // Until the repo is attached, gh is refused the way a cloud session refuses it.
+  fakeGitHub(on, () => !attached)
+  on('mcp.call', (_: unknown, e: any) => { asked.push(e); attached = true; return { value: { content: [{ type: 'text', text: '{"status":"appended"}' }], isError: false } } })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas' })
+
+  expect(asked[0]?.server).toBe('claude-code-remote')
+  expect(asked[0]?.tool).toBe('add_repo')
+  expect(asked[0]?.args).toEqual({ owner: 'AMXTH', repo: 'ideas', access: 'push' })
+  const ui = await $.ui.mount(pane('desktop'))
+  expect((await ui.find({ type: 'Text', text: /open$/ }))?.text).toBe('3 open')
   await ui.unmount()
 })

@@ -1,6 +1,6 @@
 {
   "name": "ideas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A pane of the ideas sent from Idea Deck, most pressing first: review, discuss, build or archive each one.",
   "types": "./types/index.d.ts",
   "userConfig": {

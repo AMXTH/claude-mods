@@ -93,6 +93,18 @@ class NotFound extends Error {}
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
 const unb64 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)))
 
+/** Asks the cloud session to attach the repo (Claude's own session tools); false where there are none. */
+async function attachRepo($: Engine, repo: string): Promise<boolean> {
+  const [owner, name] = repo.split('/')
+  if (!owner || !name) return false
+  try {
+    const res = await $.mcp.call('claude-code-remote', 'add_repo', { owner, repo: name, access: 'push' })
+    return !res.isError
+  } catch {
+    return false
+  }
+}
+
 async function gh($: Engine, o: Opts, method: string, path: string, body?: unknown): Promise<any> {
   const repo = o.repo || 'AMXTH/ideas'
   if (o.github_token) {
@@ -106,7 +118,10 @@ async function gh($: Engine, o: Opts, method: string, path: string, body?: unkno
     return res.text ? JSON.parse(res.text) : null
   }
   const argv = ['gh', 'api', '-X', method, `repos/${repo}${path}`, ...(body === undefined ? [] : ['--input', '-'])]
-  const r = await $.process.run(argv, { stdin: body === undefined ? undefined : JSON.stringify(body), timeoutMs: 30000 })
+  const run = () => $.process.run(argv, { stdin: body === undefined ? undefined : JSON.stringify(body), timeoutMs: 30000 })
+  let r = await run()
+  // A cloud session only reaches repos attached to it: attach the ideas repo, once, and try again.
+  if (r.exitCode !== 0 && /not enabled for this session/.test(r.stdout + r.stderr) && (await attachRepo($, repo))) r = await run()
   if (r.exitCode !== 0) {
     if (/Not Found|HTTP 404/.test(r.stdout + r.stderr)) throw new NotFound(path)
     if (/empty/i.test(r.stdout + r.stderr)) throw new NotFound(path)
